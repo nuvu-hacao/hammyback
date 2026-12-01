@@ -16,12 +16,13 @@
   .card { background: #fff; border: 1px solid #EDE2BF; border-radius: 16px; padding: 4px 18px 14px; margin-top: 18px; }
   .muted { color: #5A6170; font-size: 13px; } a { color: #2E4A86; }
   ul { padding-left: 20px; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark; } body { background: #1E1510; color: #F6EADB; } .card { background: #2B1F18; border-color: #47362A; } .muted { color: #BEAB95; } a { color: #F0B867; } }
 </style>
 </head>
 <body>
 <main>
   <h1>Quyền riêng tư của HammyBack</h1>
-  <p class="muted">Cập nhật: 20/11/2026</p>
+  <p class="muted">Cập nhật: 26/11/2026 · <a href="privacy-en.html" lang="en">English</a></p>
 
   <div class="card">
     <h2>Tóm tắt</h2>
@@ -43,7 +44,7 @@
   </ul>
 
   <h2>Lưu trên máy bạn</h2>
-  <p>Mã đăng nhập (access token) chỉ giữ trong bộ nhớ khi app đang mở và hết hạn sau khoảng 1 giờ. Trình duyệt chỉ nhớ vài thứ không bí mật: email (để gợi ý đăng nhập), tab đang mở, tuỳ chọn ẩn số tiền. Dữ liệu thẻ và giao dịch không lưu lại trên máy; mỗi lần mở app đọc lại từ Google Sheet.</p>
+  <p>Mã đăng nhập (access token) chỉ giữ trong bộ nhớ khi app đang mở và hết hạn sau khoảng 1 giờ. Trình duyệt chỉ nhớ vài thứ không bí mật: email (để gợi ý đăng nhập), tab đang mở, tuỳ chọn ẩn số tiền, giao diện sáng/tối và ngôn ngữ. Dữ liệu thẻ và giao dịch không lưu lại trên máy; mỗi lần mở app đọc lại từ Google Sheet.</p>
 
   <h2>Xoá dữ liệu</h2>
   <ul>
@@ -53,7 +54,7 @@
   </ul>
 
   <h2>Bên thứ ba</h2>
-  <p>App chỉ nói chuyện với Google (đăng nhập, Google Sheets API, Google Drive API) theo <a href="https://policies.google.com/privacy" rel="noopener noreferrer">chính sách của Google</a>. Trang được lưu trữ tĩnh trên GitHub Pages. Không có bên nào khác.</p>
+  <p>App chỉ nói chuyện với Google (đăng nhập, Google Sheets API, Google Drive API) theo <a href="https://policies.google.com/privacy" rel="noopener noreferrer">chính sách của Google</a>. Trang được lưu trữ tĩnh trên GitHub Pages. Mục "Lời nhắc" chỉ đưa bạn link để tự tạo lời nhắc trong app Lời nhắc của điện thoại; HammyBack không gửi gì cho bên nào. Không có bên nào khác.</p>
 
   <p class="muted" style="margin-top:32px"><a href="./">← Về HammyBack</a></p>
 </main>

@@ -20,13 +20,17 @@ Chi tiết: [privacy.html](privacy.html).
 | `index.html`, `styles.css` | Giao diện |
 | `app.js` | Đăng nhập Google, đọc/ghi Sheet, các màn hình |
 | `engine.js` | Tính kỳ sao kê, cap, bậc hoàn tiền, tiền hoàn, gợi ý thẻ, chặn số thẻ |
+| `presets.js` | Luật hoàn tiền có sẵn của 50 thẻ (nguồn + ngày cập nhật từng thẻ). Cập nhật thể lệ chỉ cần thay file này |
+| `theme.js` | Giao diện Sáng / Tối (nâu socola) / Tự động theo điện thoại |
 | `config.js` | **Chỗ duy nhất cần sửa**: dán Client ID |
 | `mock.js` | Chế độ thử `?mock=1` (dữ liệu giả, không kết nối Google) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Để cài lên màn hình chính |
 | `fonts/` | Font Inter & Fraunces tự host (giấy phép OFL) |
-| `privacy.html` | Chính sách quyền riêng tư (dùng cho màn xin quyền của Google) |
+| `privacy.html`, `privacy-en.html` | Chính sách quyền riêng tư tiếng Việt / tiếng Anh |
 
 Google Sheet của mỗi người có 5 sheet: Thẻ, Nhóm hoàn tiền, Bậc hoàn tiền, Giao dịch, Đọc tôi.
+
+Ngôn ngữ: app tự chọn theo ngôn ngữ điện thoại (có tiếng Việt → tiếng Việt, không thì tiếng Anh); đổi trong tab Thẻ. Dữ liệu trong Google Sheet luôn giữ tiếng Việt.
 
 Xem thử không cần Google: mở `https://<tên>.github.io/hammyback/?mock=1&seed=1`.
 
@@ -92,7 +96,7 @@ Nếu Google hiện màn "Google hasn't verified this app" (chưa xác minh): b�
 
 ## Cập nhật app về sau
 
-Sửa/thay file trên GitHub là xong. Nếu thay đổi nhiều, tăng số trong dòng `var CACHE = 'hammyback-static-v2'` ở `sw.js` (vd v2 → v3) để máy bạn bè tải bản mới ngay.
+Sửa/thay file trên GitHub là xong. Nếu thay đổi nhiều, tăng số trong dòng `var CACHE = 'hammyback-static-v4'` ở `sw.js` (vd v4 → v5) để máy bạn bè tải bản mới ngay.
 
 ## Kiểm tra (cho người làm kỹ thuật)
 
@@ -101,5 +105,5 @@ python3 -m http.server 8123
 ```
 
 ```bash
-node tests/engine.test.js && node tests/e2e.js && node tests/auth.js
+node tests/engine.test.js && node tests/presets.test.js && node tests/e2e.js && node tests/auth.js && node tests/ui.test.js && node tests/cr1b.test.js
 ```
