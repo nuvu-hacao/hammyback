@@ -99,7 +99,7 @@
   }
   /* Khoảng ngày của một kỳ sao kê (kỳ 'YYYY-MM' = kỳ chốt trong tháng đó, tức kỳ chứa ngày 1 của tháng). */
   function periodRange(per, closeDay) {
-    var q = String(per).split('-'), y = +q[0], m = +q[1] - 1, cd = +closeDay || 31;
+    var q = String(per).split('-'), y = +q[0], m = +q[1] - 1, cd = E.effClose(closeDay);
     var dim = function (yy, mm) { return new Date(yy, mm + 1, 0).getDate(); };
     var to = new Date(y, m, Math.min(cd, dim(y, m)));
     var py = m === 0 ? y - 1 : y, pm = m === 0 ? 11 : m - 1;
@@ -518,7 +518,7 @@
       var opts = [{ v: '', l: L('Kỳ hiện tại của từng thẻ', 'Each card\'s current period') }].concat(E.periods(S.M, TODAY).map(function (m) { return { v: m, l: kyLabel(m) }; }));
       menu.innerHTML = opts.map(function (o) {
         var on = (S.month || '') === o.v;
-        var rs = S.M.cards.map(function (c) { var per = o.v || E.periodOf(todayIso(), c.closeDay); return '<span class="kyr"><span>' + esc(c.name) + '</span><span>' + rangeTxt(per, c.closeDay) + (o.v ? '' : ' · ' + esc(kyLabel(per).replace(/^\S+ /, ''))) + '</span></span>'; }).join('');
+        var rs = o.v ? '' : S.M.cards.map(function (c) { var per = E.periodOf(todayIso(), c.closeDay); return '<span class="kyr"><span>' + esc(c.name) + '</span><span>' + rangeTxt(per, c.closeDay) + '</span></span>'; }).join('');
         return '<button type="button" role="option" data-act="ky" data-v="' + esc(o.v) + '" aria-selected="' + on + '"><span class="kyh"><span>' + esc(o.l) + '</span>' + (on ? svgIcon('check', 16) : '') + '</span>' + rs + '</button>';
       }).join('');
       menu.hidden = false;
@@ -568,7 +568,7 @@
   }
   function bannerHtml(b) {
     var m = ERR[b.code] || ERR.bad;
-    var act = b.code === 'auth' || b.code === 'scope' ? L('<button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:13px" data-act="relogin">Đăng nhập lại</button>', '<button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:13px" data-act="relogin">Sign in again</button>') : '';
+    var act = b.code === 'auth' || b.code === 'scope' ? L('<button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:var(--t-md)" data-act="relogin">Đăng nhập lại</button>', '<button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:var(--t-md)" data-act="relogin">Sign in again</button>') : '';
     return '<div class="alert" role="status"><div><b>' + esc(m[0]) + '.</b> ' + esc(b.code === 'auth' ? (authMode() === 'popup' ? L('Bấm Đăng nhập lại, số bạn đang nhập vẫn giữ nguyên.', 'Tap Sign in again; what you are typing stays as is.') : L('Bấm Đăng nhập lại để tiếp tục.', 'Tap Sign in again to continue.')) : m[1]) + (b.code !== 'auth' && b.code !== 'scope' ? L(' Đang hiện số liệu lần đọc trước.', ' Showing data from the last read.') : '') + '<br>' + act + '</div></div>';
   }
 
@@ -688,6 +688,7 @@
       '<div class="two">' + field(i, 'bank', L('Ngân hàng', 'Bank'), 'text', c.bank, 'vd Shinhan', true, { max: LIMITS.bank, list: 'dl-bank' }) + field(i, 'type', L('Loại thẻ', 'Card type'), 'text', c.type, 'vd Supreme', true, { max: LIMITS.type, list: 'dl-type-' + i }) + '</div>' +
       '<div class="small ok-hint" id="ph-' + i + '">' + presetHint(c, i) + '</div>' +
       '<div class="two">' + field(i, 'closeDay', L('Ngày sao kê (1–31)', 'Statement day (1–31)'), 'day', c.closeDay, 'vd 25', true) + field(i, 'dueDay', L('Ngày đến hạn (1–31)', 'Due day (1–31)'), 'day', c.dueDay, 'vd 15', true) + '</div>' +
+      '<div class="small muted" style="margin-top:-6px">' + L('Kỳ tính đến hết ngày sao kê. Nhập 1 (hoặc 31) nếu kỳ chạy từ ngày 1 đến cuối tháng.', 'A period runs up to and including the statement day. Enter 1 (or 31) if it runs from the 1st to the end of the month.') + '</div>' +
       '<div class="two">' + field(i, 'openDate', L('Ngày kích hoạt thẻ', 'Card activation date'), 'date', c.openDate, '') + field(i, 'limit', L('Hạn mức (₫)', 'Credit limit (₫)'), 'money', c.limit, L('tuỳ chọn', 'optional')) + '</div>' +
       L('<div class="small muted" style="margin-top:-6px">Ngày kích hoạt dùng để tính mốc chi miễn phí thường niên.</div>', '<div class="small muted" style="margin-top:-6px">The activation date is used to track the annual-fee waiver spending target.</div>') +
       swatches(c, i) + (err && err.info ? '<div class="err" role="alert">' + err.info.map(esc).join('<br>') + '</div>' : '');
@@ -704,7 +705,7 @@
   }
   function rulesFields(c, i) {
     var customs = allCustomCats(S.setup.cards), err = S.setup.errors[i];
-    var h = '<div class="rules">' + (c.presetKey ? '<div class="note" style="font-size:12.5px">' + esc(PRESET_NOTE) + (presetFor(c.bank, c.type) ? '<br>' + esc(presetSource(presetFor(c.bank, c.type))) : '') + '</div>' : '') +
+    var h = '<div class="rules">' + (c.presetKey ? '<div class="note" style="font-size:var(--t-sm)">' + esc(PRESET_NOTE) + (presetFor(c.bank, c.type) ? '<br>' + esc(presetSource(presetFor(c.bank, c.type))) : '') + '</div>' : '') +
       '<div class="two">' + field(i, 'cap', L('Cap tổng/kỳ (₫)', 'Total cap/period (₫)'), 'money', c.cap, L('trống = không giới hạn', 'empty = unlimited')) + field(i, 'other', L('Tỷ lệ giao dịch khác (%)', 'Other spending rate (%)'), 'rate', c.other, 'vd 0.3') + '</div>' +
       '<div class="two">' + field(i, 'minSpend', L('Chi tối thiểu/kỳ để được hoàn (₫)', 'Minimum spend/period to earn (₫)'), 'money', c.minSpend, L('trống = không cần', 'empty = none')) + field(i, 'target', L('Mốc chi miễn phí năm (₫)', 'Annual fee waiver target (₫)'), 'money', c.target, L('tuỳ chọn', 'optional')) + '</div>' +
       L('<div class="subsec"><div class="lbl">Cap tổng tăng theo mức chi (tuỳ chọn)</div>', '<div class="subsec"><div class="lbl">Total cap rises with spending (optional)</div>') +
@@ -735,7 +736,7 @@
   function renderSetup() {
     var su = S.setup, out = ['<div class="scroll">'];
     if (su.mode === 'new' && su.step === 1) {
-      if (S.lostSheet) out.push(L('<div class="alert"><div><b>Không thấy sổ HammyBack cũ của bạn.</b> Nếu lỡ xoá, vào Thùng rác Google Drive khôi phục file "', '<div class="alert"><div><b>Your old HammyBack book was not found.</b> If you deleted it by mistake, restore the file "') + esc(FILE_TITLE) + L('" rồi bấm Tìm lại. Còn không, tạo sổ mới bên dưới.<br><button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:13px" data-act="reload">Tìm lại</button></div></div>', '" from Google Drive Trash, then tap Search again. Otherwise, create a new book below.<br><button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:13px" data-act="reload">Search again</button></div></div>'));
+      if (S.lostSheet) out.push(L('<div class="alert"><div><b>Không thấy sổ HammyBack cũ của bạn.</b> Nếu lỡ xoá, vào Thùng rác Google Drive khôi phục file "', '<div class="alert"><div><b>Your old HammyBack book was not found.</b> If you deleted it by mistake, restore the file "') + esc(FILE_TITLE) + L('" rồi bấm Tìm lại. Còn không, tạo sổ mới bên dưới.<br><button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:var(--t-md)" data-act="reload">Tìm lại</button></div></div>', '" from Google Drive Trash, then tap Search again. Otherwise, create a new book below.<br><button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:var(--t-md)" data-act="reload">Search again</button></div></div>'));
       out.push('<div class="setuphead">' + hammyFace(52) + L('<div><div class="h2" style="margin:0">Thẻ của bạn</div><div class="small muted" style="margin-top:2px">Bạn hiện đang có <b>', '<div><div class="h2" style="margin:0">Your cards</div><div class="small muted" style="margin-top:2px">You currently have <b>') + su.cards.length + L(' thẻ</b> · Bước 1/2</div></div></div>', ' cards</b> · Step 1/2</div></div></div>'));
       out.push('<div class="pii">' + svgIcon('lock', 16) + L('<div><b>Không cần số thẻ, ngày hết hạn, CVV.</b> Hammy chỉ hỏi tên ngân hàng, loại thẻ và vài ngày trong tháng (sao kê, đến hạn).</div></div>', '<div><b>No card number, expiry date or CVV needed.</b> Hammy only asks for the bank, card type and a few days of the month (statement, due).</div></div>'));
       su.cards.forEach(function (c, i) {
@@ -759,7 +760,7 @@
       out.push('<div class="setupcard' + (su.errors[0] && su.errors[0].info ? ' haserr' : '') + '" id="sc-0">' + cardHead(c0, 0) + cardInfo(c0, 0) + '</div>');
       out.push('<div class="setupcard' + (su.errors[0] && su.errors[0].rules ? ' haserr' : '') + L('"><div class="h2" style="margin:0">Chi tiết hoàn tiền</div>', '"><div class="h2" style="margin:0">Cashback details</div>') + rulesFields(c0, 0) + '</div>');
     }
-    if (su.saveErr) out.push('<div class="err" role="alert">' + esc(su.saveErr) + (su.needLogin ? L('<br><button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:13px" data-act="relogin">Đăng nhập lại</button>', '<br><button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:13px" data-act="relogin">Sign in again</button>') : '') + '</div>');
+    if (su.saveErr) out.push('<div class="err" role="alert">' + esc(su.saveErr) + (su.needLogin ? L('<br><button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:var(--t-md)" data-act="relogin">Đăng nhập lại</button>', '<br><button type="button" class="btn" style="margin:8px 0 0;min-height:34px;font-size:var(--t-md)" data-act="relogin">Sign in again</button>') : '') + '</div>');
     out.push('<button type="button" class="primary" data-act="su-save"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? L('Đang ghi…', 'Saving…') : L('Lưu vào Google Sheet', 'Save to Google Sheet')) + '</button>');
     if (su.mode === 'new') out.push(L('<button type="button" class="linkbtn" style="align-self:center" data-act="su-back">Quay lại bước 1</button>', '<button type="button" class="linkbtn" style="align-self:center" data-act="su-back">Back to step 1</button>'));
     else {
@@ -936,7 +937,7 @@
           return '<div class="grow"><div class="l">' + icoFor(x.g.cats[0] || 'Khác', 26) + '<span>' + esc(disp(x.g.name)) + ' <span class="muted">· ' + x.rate + '%</span></span></div>' + right + '</div>';
         }).join('');
         out.push('<div class="card cardbox"><div class="row"><div class="cardhead"><span class="mini" style="background:' + safeColor(c.color) + '"></span><span class="name">' + esc(c.name) + '</span></div>' + pill + '</div>' +
-          L('<div class="row" style="margin-top:12px;font-size:13px"><span>Hoàn <b>', '<div class="row" style="margin-top:12px;font-size:13px"><span>Cashback <b>') + fmtM(st.est) + '</b>' + (lim ? ' / ' + fmtM(st.cap) : L(' · cap không giới hạn', ' · unlimited cap')) + '</span><span class="muted">' + (lim ? pct + '%' : '') + '</span></div>' +
+          L('<div class="row" style="margin-top:12px;font-size:var(--t-md)"><span>Hoàn <b>', '<div class="row" style="margin-top:12px;font-size:var(--t-md)"><span>Cashback <b>') + fmtM(st.est) + '</b>' + (lim ? ' / ' + fmtM(st.cap) : L(' · cap không giới hạn', ' · unlimited cap')) + '</span><span class="muted">' + (lim ? pct + '%' : '') + '</span></div>' +
           (lim ? '<div class="bar"><i class="' + (full ? 'full' : '') + '" style="width:' + pct + '%"></i></div>' : '') +
           '<div class="sub">' + esc(kyLabel(st.period)) + ' (' + rangeTxt(st.period, c.closeDay) + ')' + L(' · Chi ', ' · Spent ') + fmtM(st.spent) + (S.month ? '' : L(' · Chốt sổ ', ' · Closes ') + dd(close) + L(' (còn ', ' (') + daysBetween(TODAY, close) + L(' ngày)', ' days left)')) + '</div>' +
           (nt ? '<div class="tiernext">' + svgIcon('up', 14) + '<span>' + esc(nt) + '</span></div>' : '') +
@@ -945,7 +946,7 @@
       });
       out.push('</div>');
     } else {
-      out.push(L('<div class="card" style="overflow:hidden"><div style="padding:12px 14px;font-size:12px;border-bottom:1px solid var(--line-2)" class="muted">Mua ngành này thì quẹt thẻ nào (còn cap, tỷ lệ cao nhất)</div>', '<div class="card" style="overflow:hidden"><div style="padding:12px 14px;font-size:12px;border-bottom:1px solid var(--line-2)" class="muted">Which card to use for each category (cap left, highest rate)</div>'));
+      out.push(L('<div class="card" style="overflow:hidden"><div style="padding:12px 14px;font-size:var(--t-sm);border-bottom:1px solid var(--line-2)" class="muted">Mua ngành này thì quẹt thẻ nào (còn cap, tỷ lệ cao nhất)</div>', '<div class="card" style="overflow:hidden"><div style="padding:12px 14px;font-size:var(--t-sm);border-bottom:1px solid var(--line-2)" class="muted">Which card to use for each category (cap left, highest rate)</div>'));
       allCats().filter(function (x) { return x !== 'Khác'; }).forEach(function (cat) {
         var any = false, opts = [];
         M.cards.forEach(function (c) { var l = E.lookup(M, c, cat, todayIso()); if (l.group) { any = true; if (l.left > 0) opts.push({ c: c, l: l }); } });
@@ -977,23 +978,23 @@
     var M = S.M;
     if (!S.detail || !byId(S.detail)) S.detail = M.cards[0] && M.cards[0].id;
     var c = byId(S.detail);
-    var out = ['<div class="scroll"><div class="hscroll" style="padding-left:0;padding-right:0">'];
-    M.cards.forEach(function (x) { out.push('<button type="button" class="cb" data-act="det" data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === c.id) + '">' + esc(x.name) + '</button>'); });
-    out.push('<button type="button" class="cb addchip" data-act="card-add">' + svgIcon('plus', 14) + L(' Thêm thẻ</button></div>', ' Add card</button></div>'));
+    var out = ['<div class="scroll"><div class="cardpick"><label class="fsel"><span class="sr">' + L('Chọn thẻ', 'Choose card') + '</span><select data-det="1">' +
+      M.cards.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === c.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
+      '<button type="button" class="cb addchip" data-act="card-add">' + svgIcon('plus', 14) + L(' Thêm thẻ</button></div>', ' Add card</button></div>')];
     var cardTiers = E.tiersOf(M, c.id, '');
     var rule = (c.cap ? fmtM(c.cap) : L('Không giới hạn', 'Unlimited')) + cardTiers.map(function (t) { return L('; tổng chi từ ', '; total spend from ') + fmtM(t.from) + ': ' + fmtM(t.cap || Infinity); }).join('');
     if (c.minSpend) rule += L('. Cần chi từ ', '. Spend at least ') + fmtM(c.minSpend) + L('/kỳ mới được hoàn theo nhóm', '/period to earn group cashback');
-    out.push('<div class="cc" style="background:' + safeColor(c.color) + '"><div class="row" style="align-items:flex-start"><div style="min-width:0"><div style="font-size:12px;opacity:.85">' + esc(c.bank) + '</div><div style="font-weight:700;font-size:18px;overflow-wrap:anywhere">' + esc(c.type || c.name) + '</div></div><div style="font-size:11px;font-weight:600;letter-spacing:.06em;opacity:.85">CASHBACK</div></div>' +
-      L('<div style="display:flex;align-items:center;gap:14px"><div class="chip-gold" aria-hidden="true"></div><div><div style="font-size:11px;opacity:.8">Hạn mức</div><div style="font-size:22px;font-weight:700">', '<div style="display:flex;align-items:center;gap:14px"><div class="chip-gold" aria-hidden="true"></div><div><div style="font-size:11px;opacity:.8">Credit limit</div><div style="font-size:22px;font-weight:700">') + (c.limit ? fmtM(c.limit) : L('Chưa nhập', 'Not set')) + '</div></div></div>' +
+    out.push('<div class="cc" style="background:' + safeColor(c.color) + '"><div class="row" style="align-items:flex-start"><div style="min-width:0"><div style="font-size:var(--t-sm);opacity:.85">' + esc(c.bank) + '</div><div style="font-weight:700;font-size:var(--t-xl);overflow-wrap:anywhere">' + esc(c.type || c.name) + '</div></div><div style="font-size:var(--t-xs);font-weight:600;letter-spacing:.06em;opacity:.85">CASHBACK</div></div>' +
+      L('<div style="display:flex;align-items:center;gap:14px"><div class="chip-gold" aria-hidden="true"></div><div><div style="font-size:var(--t-xs);opacity:.8">Hạn mức</div><div style="font-size:22px;font-weight:700">', '<div style="display:flex;align-items:center;gap:14px"><div class="chip-gold" aria-hidden="true"></div><div><div style="font-size:var(--t-xs);opacity:.8">Credit limit</div><div style="font-size:22px;font-weight:700">') + (c.limit ? fmtM(c.limit) : L('Chưa nhập', 'Not set')) + '</div></div></div>' +
       L('<div class="grid3"><div><div class="k">Ngày sao kê</div><div class="v">Ngày ', '<div class="grid3"><div><div class="k">Statement day</div><div class="v">Day ') + esc(c.closeDay) + L('</div></div><div><div class="k">Ngày đến hạn</div><div class="v">', '</div></div><div><div class="k">Due day</div><div class="v">') + (c.dueDay ? L('Ngày ', 'Day ') + esc(c.dueDay) : L('Chưa nhập', 'Not set')) + L('</div></div><div><div class="k">Kỳ hiện tại</div><div class="v">', '</div></div><div><div class="k">Current period</div><div class="v">') + esc(kyLabel(E.periodOf(todayIso(), c.closeDay)).slice(3)) + '</div></div></div></div>');
     out.push('<button type="button" class="btn editbtn" data-act="card-edit" data-id="' + esc(c.id) + '">' + svgIcon('edit', 16) + L(' Sửa thẻ & luật hoàn tiền</button>', ' Edit card & cashback rules</button>'));
-    out.push('<div style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45">' + icoKind('coin', '#FFE9A8', '#7A5200', 28) + L('<div><b>Cap tổng/kỳ:</b> ', '<div><b>Total cap/period:</b> ') + esc(rule) + (c.other ? L(' · giao dịch khác ', ' · other spending ') + c.other + '%' : '') + '</div></div>');
+    out.push('<div style="display:flex;gap:10px;align-items:flex-start;font-size:var(--t-md);line-height:1.45">' + icoKind('coin', '#FFE9A8', '#7A5200', 28) + L('<div><b>Cap tổng/kỳ:</b> ', '<div><b>Total cap/period:</b> ') + esc(rule) + (c.other ? L(' · giao dịch khác ', ' · other spending ') + c.other + '%' : '') + '</div></div>');
     var groups = E.groupsOf(M, c.id);
     out.push(L('<div class="h2">Gói hoàn tiền</div>', '<div class="h2">Cashback groups</div>'));
     if (!groups.length) out.push(L('<div class="note">Thẻ này chưa có nhóm hoàn tiền. Bấm "Sửa thẻ & luật hoàn tiền" để thêm.</div>', '<div class="note">This card has no cashback groups yet. Tap "Edit card & cashback rules" to add some.</div>'));
     groups.forEach(function (g, j) {
       var gt = E.tiersOf(M, c.id, g.name);
-      var items = g.cats.map(function (cat) { var m = MCC[cat]; return '<div class="it"><div style="font-size:13px;font-weight:600">' + esc(disp(cat)) + '</div>' + (m ? '<div class="small muted" style="margin-top:2px">MCC ' + esc(m[0]) + (m[1] ? ' · ' + esc(m[1]) : '') + '</div>' : '') + '</div>'; }).join('');
+      var items = g.cats.map(function (cat) { var m = MCC[cat]; return '<div class="it"><div style="font-size:var(--t-md);font-weight:600">' + esc(disp(cat)) + '</div>' + (m ? '<div class="small muted" style="margin-top:2px">MCC ' + esc(m[0]) + (m[1] ? ' · ' + esc(m[1]) : '') + '</div>' : '') + '</div>'; }).join('');
       var tiersHtml = gt.length ? '<div class="it small muted">' + [(L('Dưới ', 'Below ') + fmtM(gt[0].from) + ': ' + g.rate + '% · ' + (g.cap ? 'cap ' + fmtM(g.cap) : 'cap chung'))].concat(gt.map(function (t) { return L('Tổng chi từ ', 'Total spend from ') + fmtM(t.from) + ': ' + t.rate + '% · ' + (t.cap ? 'cap ' + fmtM(t.cap) : 'cap chung'); })).map(esc).join('<br>') + '</div>' : '';
       out.push('<div class="card pk"><div class="hd row"><div class="cardhead">' + icoFor(g.cats[0] || 'Khác') + '<b style="font-weight:600">' + esc(disp(g.name)) + '</b></div><div style="display:flex;gap:6px;align-items:center;flex-shrink:0"><span class="rate">' + g.rate + '%</span><span class="small muted">' + (g.cap ? 'cap ' + fmtM(g.cap) : 'cap chung') + '</span>' +
         '<button type="button" class="linkbtn" style="padding:4px 0 4px 6px" data-act="card-edit" data-id="' + esc(c.id) + '" data-j="' + j + L('">Sửa</button></div></div>', '">Edit</button></div></div>') + tiersHtml + items + '</div>');
@@ -1504,6 +1505,7 @@
   /* Ô chọn (select): lọc lịch sử, chọn thẻ/ngành trong bảng phân loại thông báo. */
   document.addEventListener('change', function (ev) {
     var el = ev.target;
+    if (el.hasAttribute('data-det')) { S.detail = el.value; render(); return; }
     if (el.hasAttribute('data-hf')) { S.hf = S.hf || { card: '', cat: '' }; S.hf[el.getAttribute('data-hf')] = el.value; render(); return; }
     if (el.hasAttribute('data-pr') && S.imp && S.imp.rows) {
       var q = el.getAttribute('data-pr').split('.'), r = S.imp.rows[+q[0]];

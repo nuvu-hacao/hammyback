@@ -10,9 +10,11 @@
   function isIso(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(dateOf(s)); }
 
   /* Kỳ sao kê: tháng của ngày giao dịch, +1 tháng nếu ngày > ngày chốt sổ. */
+  /* Ngày sao kê 1 hoặc 31 (hay để trống) = kỳ theo tháng dương lịch: từ ngày 1 đến hết tháng. */
+  function effClose(closeDay) { var c = +closeDay || 31; return c === 1 ? 31 : c; }
   function periodOf(iso, closeDay) {
     var q = String(iso).split('-'); var y = +q[0], m = +q[1], d = +q[2];
-    if (d > (closeDay || 31)) { m += 1; if (m > 12) { m = 1; y += 1; } }
+    if (d > effClose(closeDay)) { m += 1; if (m > 12) { m = 1; y += 1; } }
     return y + '-' + pad(m);
   }
 
@@ -99,7 +101,7 @@
   }
 
   /* Ngày chốt sổ kế tiếp (chốt 31 = cuối tháng). */
-  function nextClosing(day, today) { return nextDue(day || 31, today); }
+  function nextClosing(day, today) { return nextDue(effClose(day), today); }
 
   function addYears(iso, n) { var d = dateOf(iso); var r = new Date(d.getFullYear() + n, d.getMonth(), d.getDate()); if (r.getMonth() !== d.getMonth()) r = new Date(d.getFullYear() + n, d.getMonth() + 1, 0); return r; }
 
@@ -150,7 +152,7 @@
   function toCell(v) { return (typeof v === 'string' && /^[=+\-@\t\r]/.test(v)) ? "'" + v : v; }
   function fromCell(v) { return (typeof v === 'string' && /^'[=+\-@\t\r]/.test(v)) ? v.slice(1) : v; }
 
-  var api = { pad: pad, isoOf: isoOf, dateOf: dateOf, isIso: isIso, daysBetween: daysBetween, periodOf: periodOf, tiersOf: tiersOf, cardStats: cardStats, lookup: lookup, estimate: estimate, bestFor: bestFor,
+  var api = { pad: pad, isoOf: isoOf, dateOf: dateOf, isIso: isIso, daysBetween: daysBetween, periodOf: periodOf, effClose: effClose, tiersOf: tiersOf, cardStats: cardStats, lookup: lookup, estimate: estimate, bestFor: bestFor,
     nextDue: nextDue, nextClosing: nextClosing, annual: annual, periods: periods, groupFor: groupFor, groupsOf: groupsOf, luhn: luhn, sensitive: sensitive, SENSITIVE_MSG: SENSITIVE_MSG, toCell: toCell, fromCell: fromCell };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HBE = api;
 })(this);

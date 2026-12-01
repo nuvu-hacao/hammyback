@@ -7,7 +7,7 @@ const SCOPES = 'openid email https://www.googleapis.com/auth/drive.file';
 let step = 0; const log = (s) => console.log('✓ ' + (++step) + '. ' + s);
 
 async function setup(browser, mode, opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'vi-VN' });
   const seen = { auth: [], api: [], revoke: [] };
   await ctx.route('**/config.js', (r) => r.fulfill({ contentType: 'application/javascript', body: `window.HAMMY_CONFIG={clientId:'123-test.apps.googleusercontent.com',authMode:'${mode}'};` }));
   await ctx.route('https://accounts.google.com/o/oauth2/v2/auth?**', (r) => {

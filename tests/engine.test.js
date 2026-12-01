@@ -113,4 +113,10 @@ ok('Chống công thức', () => {
   assert.equal(E.fromCell(E.toCell('=HYPERLINK("x")')), '=HYPERLINK("x")');
   assert.equal(E.toCell('Grab'), 'Grab'); assert.equal(E.toCell(-5000), -5000);
 });
+ok('Ngày sao kê 1 = kỳ theo tháng dương lịch', () => {
+  assert.equal(E.periodOf('2026-10-01', 1), '2026-10'); assert.equal(E.periodOf('2026-10-31', 1), '2026-10');
+  assert.equal(E.periodOf('2026-11-01', 1), '2026-11'); assert.equal(E.periodOf('2026-10-15', 1), E.periodOf('2026-10-15', 31));
+  assert.equal(E.isoOf(E.nextClosing(1, new Date(2026, 9, 5))), '2026-10-31');
+  assert.equal(E.periodOf('2026-11-26', 26), '2026-11'); assert.equal(E.periodOf('2026-11-27', 26), '2026-12'); // ngày chốt thuộc kỳ đang chạy
+});
 console.log('\n' + n + ' nhóm test đều qua.');

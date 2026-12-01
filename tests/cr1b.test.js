@@ -1,0 +1,158 @@
+// Chạy: (trong thư mục hammyback) python3 -m http.server 8123 & node tests/cr1b.test.js [thư-mục-ảnh]
+// Kiểm tra góp ý sau khi dùng thử: chip kỳ + khoảng ngày từng thẻ, bộ lọc Lịch sử, tên thẻ đầy đủ,
+// nút ẩn số tiền, giữ vị trí cuộn ngành hàng, ô nhập 16px, phân loại giao dịch từ thông báo.
+const { chromium } = require('playwright');
+const assert = require('assert');
+const path = require('path');
+const BASE = 'http://localhost:8123/?mock=1&seed=1';
+const SHOTS = process.argv[2];
+let step = 0;
+const log = (m) => console.log('✓ ' + (++step) + '. ' + m);
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 560 }, deviceScaleFactor: SHOTS ? 2 : 1, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) errors.push(m.text()); });
+  const shot = (n) => SHOTS ? page.screenshot({ path: path.join(SHOTS, n + '.png') }) : null;
+  const db = () => page.evaluate(() => JSON.parse(JSON.stringify(Object.values(window.HAMMY_MOCK.db.files)[0].sheets)));
+  // Đóng băng "hôm nay" = 29/11/2026 để kỳ từng thẻ cố định
+  await page.addInitScript(() => { const T = new Date(2026, 10, 29, 10, 0, 0).getTime(), D = Date; class FD extends D { constructor(...a) { super(...(a.length ? a : [T])); } static now() { return T; } } window.Date = FD; });
+  await page.goto(BASE);
+  await page.waitForSelector('nav.tabs:visible, [data-act="login"]');
+  if (await page.locator('[data-act="login"]').count()) await page.click('[data-act="login"]');
+  await page.waitForSelector('nav.tabs:visible');
+
+  /* 1. Chip kỳ + sổ xuống có khoảng ngày từng thẻ */
+  // Giống dữ liệu thật: giao dịch trải 12 tháng → menu có nhiều kỳ
+  await page.evaluate(() => { const sh = Object.values(window.HAMMY_MOCK.db.files)[0].sheets; const tx = sh['Giao dịch'], cid = sh['Thẻ'][1][0];
+    for (let m = 0; m < 12; m++) { const d = new Date(2025, 11 + m, 10); const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-10'; tx.push(['tx-old-' + m, iso, cid, sh['Thẻ'][1][3], 'Siêu thị', 'Test', 100000, 0, '', iso + 'T10:00:00Z']); } });
+  await page.click('#refresh'); await page.waitForTimeout(600);
+  assert.equal(await page.locator('#ky').innerText(), 'Kỳ hiện tại');
+  await page.click('#kyBtn');
+  const cur = await page.locator('#kyMenu button').first().innerText();
+  const cards = await db().then((s) => s['Thẻ'].slice(1).map((r) => ({ name: r[3], close: r[5] })));
+  const range = (close, y, m) => { const dim = (yy, mm) => new Date(yy, mm + 1, 0).getDate(); const to = Math.min(close, dim(y, m)); const pm = m ? m - 1 : 11, py = m ? y : y - 1; const fromD = Math.min(close, dim(py, pm)) + 1; const f = fromD > dim(py, pm) ? '01/' + String(m + 1).padStart(2, '0') : String(fromD).padStart(2, '0') + '/' + String(pm + 1).padStart(2, '0'); return f + '–' + String(to).padStart(2, '0') + '/' + String(m + 1).padStart(2, '0'); };
+  for (const c of cards) {
+    const m = 29 > c.close ? 11 : 10; // hôm nay 29/11: thẻ chốt trước ngày 29 đã sang kỳ 12
+    assert.ok(cur.includes(c.name) && cur.includes(range(c.close, 2026, m)), 'thiếu khoảng ngày kỳ hiện tại của ' + c.name + ' ' + range(c.close, 2026, m) + '\n' + cur);
+  }
+  await shot('cr1b-01-ky-menu');
+  // Menu gọn: kỳ cũ chỉ 1 dòng, không liệt kê khoảng ngày; menu không bị chồng chữ
+  assert.ok(await page.locator('#kyMenu button').count() >= 10, 'menu có nhiều kỳ');
+  const k11 = page.locator('#kyMenu button[data-v="2026-11"]');
+  assert.equal((await k11.innerText()).trim(), 'Kỳ 11/2026');
+  const boxes = await page.locator('#kyMenu button').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [r.top, r.bottom, b.scrollHeight, b.clientHeight]; }));
+  boxes.forEach((x, i) => { assert.ok(x[2] <= x[3] + 1, 'dòng ' + i + ' bị ép co (chữ chồng)'); if (i) assert.ok(x[0] >= boxes[i - 1][1] - 1, 'dòng ' + i + ' đè dòng trên'); });
+  await page.keyboard.press('Escape');
+  log('Chip "Kỳ hiện tại"; menu gọn: kỳ hiện tại có khoảng ngày từng thẻ, kỳ cũ 1 dòng; không chồng chữ');
+
+  /* 2. Nút ẩn số tiền: có ở Tổng quan, Thẻ; ẩn ở Ghi giao dịch */
+  await page.click('[data-tab="dash"]'); assert.ok(await page.locator('#hideBtn').isVisible());
+  assert.match(await page.locator('.cardbox .sub').first().innerText(), /Kỳ \d{2}\/2026 \(\d{2}\/\d{2}–\d{2}\/\d{2}\)/);
+  await page.click('[data-tab="cards"]'); assert.ok(await page.locator('#hideBtn').isVisible());
+  await page.click('[data-tab="chat"]'); assert.ok(!(await page.locator('#hideBtn').isVisible()));
+  log('Nút ẩn số tiền chỉ hiện ở Tổng quan và Thẻ; Tổng quan ghi khoảng ngày của kỳ');
+
+  /* 3. Hàng ngành hàng giữ vị trí sau khi chọn */
+  await page.click('[data-act="mode"][data-v="tx"]');
+  const hs = page.locator('.hscroll[aria-label="Ngành hàng"]');
+  await hs.evaluate((h) => { h.scrollLeft = 400; });
+  await page.locator('[data-act="cat"][data-v="Bệnh viện"]').click();
+  assert.ok(await hs.evaluate((h) => h.scrollLeft) > 200, 'hàng ngành bị bật về đầu');
+  assert.equal(await page.locator('[data-act="cat"][data-v="Bệnh viện"]').getAttribute('aria-pressed'), 'true');
+  for (const id of ['#amt', '#dt', '#mer']) assert.ok(parseFloat(await page.locator(id).evaluate((e) => getComputedStyle(e).fontSize)) >= 16, id + ' < 16px → iPhone tự phóng to');
+  log('Chọn ngành xong hàng ngành giữ nguyên vị trí; ô số tiền / ngày / merchant ≥16px nên iPhone không tự phóng to');
+
+  /* 4. Tên thẻ: ngân hàng có ≥2 thẻ thì hiện đủ tên */
+  const chips = await page.locator('.cb.cardc .n').allInnerTexts();
+  const byBank = {}; (await db())['Thẻ'].slice(1).forEach((r) => { (byBank[r[1]] = byBank[r[1]] || []).push(r[3]); });
+  Object.entries(byBank).forEach(([bank, names]) => names.forEach((n) => assert.ok(chips.includes(names.length > 1 ? n : bank), 'chip ' + n)));
+  log('Chip thẻ: ngân hàng 1 thẻ hiện tên ngân hàng, ngân hàng ≥2 thẻ hiện đủ tên thẻ (không cắt chữ)');
+
+  /* 5. Bộ lọc Lịch sử */
+  await page.click('[data-act="mode"][data-v="hist"]');
+  const total = await page.locator('.hrow').count();
+  assert.ok(total > 2);
+  const firstCard = await page.locator('select[data-hf="card"] option').nth(1).getAttribute('value');
+  await page.selectOption('select[data-hf="card"]', firstCard);
+  const names = await db().then((s) => Object.fromEntries(s['Thẻ'].slice(1).map((r) => [r[0], r[3]])));
+  const metas = await page.locator('.hrow .small.muted').allInnerTexts();
+  assert.ok(metas.length > 0 && metas.length < total, 'lọc thẻ không giảm số dòng');
+  assert.match(await page.locator('.hfilter + .row').innerText(), /giao dịch · tổng chi/);
+  const cat = await page.locator('select[data-hf="cat"] option').nth(1).getAttribute('value');
+  await page.selectOption('select[data-hf="cat"]', cat);
+  const after = await page.locator('.hrow').count();
+  const rows = (await db())['Giao dịch'].slice(1).filter((r) => r[8] !== 'Đã xoá' && r[2] === firstCard && r[4] === cat).length;
+  assert.equal(after, Math.min(rows, 80));
+  await shot('cr1b-02-loc-lich-su');
+  await page.click('[data-act="hf-clear"]');
+  assert.equal(await page.locator('.hrow').count(), total);
+  log('Lịch sử: lọc theo thẻ, theo ngành, cả hai; hiện số giao dịch + tổng chi; "Bỏ lọc" trả về đủ (' + names[firstCard] + ')');
+
+  /* 6. Phân loại giao dịch từ thông báo */
+  await page.click('[data-act="mode"][data-v="tx"]');
+  await page.click('[data-act="go-push"]');
+  await page.waitForSelector('#imp');
+  const prompt = await page.inputValue('#impPrompt');
+  assert.match(prompt, /Ngày \(dd\/mm\/yyyy\) \| Ngân hàng \| Tên cửa hàng \| Số tiền/);
+  assert.match(prompt, /29\/11\/2026/); assert.match(prompt, /KHÔNG ghi số thẻ hay 4 số cuối/);
+  const s0 = await db(); const nTx = s0['Giao dịch'].length;
+  // Một cửa hàng đã từng ghi trước đó → nhớ ngành
+  const known = s0['Giao dịch'].slice(1).find((r) => r[5] && r[8] !== 'Đã xoá');
+  const knownBank = s0['Thẻ'].slice(1).find((r) => r[0] === known[2])[1];
+  const paste = [
+    '```',
+    '29/11/2026 | ' + knownBank + ' | ' + known[5] + ' | 77000',
+    '29/11/2026 | Ngân hàng lạ | Circle K | 45000',
+    '28/11/2026 | ' + knownBank + ' | Quán không tên ABC | 120000',
+    '28/11/2026 | ' + knownBank + ' | Hoàn đơn Shopee | -50000',
+    '28/11/2026 | X | 4111 1111 1111 1111 | 10000',
+    '```'
+  ].join('\n');
+  await page.fill('#imp', paste);
+  await page.click('[data-act="imp-parse"]');
+  await page.waitForSelector('.pushrow');
+  const pr = page.locator('.pushrow');
+  assert.equal(await pr.count(), 4);
+  assert.equal(await page.locator('.improw.bad').count(), 1, 'dòng có số thẻ bị chặn');
+  assert.equal(await pr.nth(0).locator('select[data-pr$=".cat"]').inputValue(), known[4], 'nhớ ngành theo cửa hàng');
+  assert.match(await pr.nth(0).innerText(), /lần trước/);
+  assert.equal(await pr.nth(1).locator('select[data-pr$=".cat"]').inputValue(), 'CHTL', 'đoán Circle K = CHTL');
+  assert.equal(await pr.nth(1).locator('select[data-pr$=".card"]').inputValue(), '', 'ngân hàng lạ → chưa chọn thẻ');
+  assert.equal(await pr.nth(2).locator('select[data-pr$=".cat"]').inputValue(), '', 'không đoán được ngành');
+  assert.match(await page.locator('.scroll').innerText(), /2 dòng chưa chọn thẻ hoặc ngành/);
+  assert.match(await page.locator('[data-act="imp-save"]').innerText(), /Ghi 2 giao dịch/);
+  await shot('cr1b-03-phan-loai');
+  const firstId = await page.locator('select[data-pr="1.card"] option').nth(1).getAttribute('value');
+  await page.selectOption('select[data-pr="1.card"]', firstId);
+  await page.selectOption('select[data-pr="2.cat"]', 'Ăn uống');
+  if (!(await page.locator('select[data-pr="2.card"]').inputValue())) await page.selectOption('select[data-pr="2.card"]', firstId);
+  assert.match(await page.locator('[data-act="imp-save"]').innerText(), /Ghi 4 giao dịch/);
+  await page.click('[data-act="imp-save"]');
+  await page.waitForSelector('text=Ghi vào hết rồi nè bạn ơi!');
+  const s1 = await db();
+  assert.equal(s1['Giao dịch'].length, nTx + 4);
+  const added = s1['Giao dịch'].slice(-4);
+  assert.ok(added.some((r) => r[5] === 'Circle K' && r[4] === 'CHTL' && r[6] === 45000));
+  assert.ok(added.some((r) => r[6] === -50000), 'hoàn đơn ghi số âm');
+  assert.ok(added.every((r) => !/\d{4}\s?\d{4}/.test(r.join('|'))), 'không lưu số thẻ');
+  log('Phân loại từ thông báo: prompt có ngày hôm nay, nhớ ngành theo cửa hàng cũ, đoán Circle K = CHTL, bắt chọn thẻ/ngành còn thiếu, chặn số thẻ, ghi đúng vào Sheet');
+
+  /* 7. Tiếng Anh cho màn phân loại */
+  const en = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  const ep = await en.newPage(); ep.on('pageerror', (e) => errors.push(e.message));
+  await ep.goto(BASE); await ep.waitForSelector('nav.tabs:visible');
+  await ep.click('[data-tab="chat"]'); await ep.click('[data-act="go-push"]');
+  assert.match(await ep.locator('.scroll').innerText(), /Sort transactions from notifications[\s\S]*Paste what the AI returns/);
+  assert.match(await ep.inputValue('#impPrompt'), /Date \(dd\/mm\/yyyy\) \| Bank \| Merchant \| Amount/);
+  await en.close();
+  log('Màn phân loại có đủ tiếng Anh');
+
+  assert.deepEqual(errors, []);
+  log('Không lỗi JavaScript, không vi phạm CSP');
+  await browser.close();
+  console.log('\nTất cả ' + step + ' bước góp ý đều qua.');
+})().catch((e) => { console.error('✗', e.message || e); process.exit(1); });

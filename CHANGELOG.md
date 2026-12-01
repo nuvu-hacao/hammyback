@@ -46,13 +46,19 @@
   - Bỏ nút con mắt (ẩn số tiền) ở màn này; nút này chỉ còn ở Tổng quan và Thẻ.
   - Chọn ngành xong, hàng ngành hàng giữ nguyên chỗ đang lướt, không bật về đầu nữa.
   - Ô Merchant, Số tiền, Ngày dùng cỡ chữ 16px nên iPhone không tự phóng to khi bấm vào.
+- **Góp ý 02/12/2026:**
+  - Menu kỳ gọn lại: chỉ "Kỳ hiện tại" liệt kê khoảng ngày của từng thẻ, các kỳ cũ chỉ còn 1 dòng. Đã sửa lỗi chữ chồng lên nhau khi danh sách dài.
+  - Ngày sao kê **1** (hoặc 31) nghĩa là kỳ đi theo tháng dương lịch, ví dụ 01/10–31/10. Ngày khác vẫn tính kỳ đến hết ngày sao kê, ví dụ chốt ngày 26 thì kỳ là 27/11–26/12. Ngay dưới ô nhập có ghi chú giải thích.
+  - Tab Thẻ chọn thẻ bằng ô sổ xuống, không còn bị bật về thẻ đầu tiên.
+  - Font chữ thống nhất: toàn app dùng Inter theo một thang cỡ chữ cố định (11.5 / 12.5 / 13.5 / 14 / 15 / 17 / 19 / 28px; ô nhập 16px). Bỏ font máy chữ (monospace). Font Fraunces chỉ dùng cho logo ở màn chào.
+  - Trả lại một chút khoảng cách phía trên tiêu đề, để tiêu đề không lọt vào vùng làm mờ của iPhone dưới thanh trạng thái.
 - **Gọn hơn:** giảm khoảng vàng phía trên tiêu đề và khoảng trắng dưới thanh tab. Phần sát vạch Home của iPhone vẫn phải chừa lại vì iOS bắt buộc.
 
 ### Kỹ thuật
 - `sw.js`: tăng phiên bản cache lên `hammyback-static-v4`, để điện thoại bạn bè tự tải bản mới.
 - Máy chỉ lưu thêm 2 tuỳ chọn không bí mật: `hb.theme` (giao diện) và `hb.lang` (ngôn ngữ). Khi đăng xuất, 2 tuỳ chọn này bị xoá cùng các mục khác.
 - Không đổi cấu trúc Google Sheet, không xin thêm quyền Google.
-- Test: thêm `tests/presets.test.js`, `tests/ui.test.js` và `tests/cr1b.test.js`. Tổng cộng 6 bộ, 54 bước, đều qua.
+- Test: thêm `tests/presets.test.js`, `tests/ui.test.js` và `tests/cr1b.test.js`. Tổng cộng 6 bộ, 55 bước, đều qua.
 
 ### Giới hạn đã biết
 App chưa tính chính xác được một số luật của ngân hàng. Những thẻ này đều có cảnh báo trong phần ghi chú của thẻ:
