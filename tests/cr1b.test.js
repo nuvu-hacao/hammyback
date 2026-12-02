@@ -151,6 +151,49 @@ const log = (m) => console.log('✓ ' + (++step) + '. ' + m);
   await en.close();
   log('Màn phân loại có đủ tiếng Anh');
 
+  /* 8. Nút Quay lại góc trái trên + vuốt/nút Back */
+  await page.goto(BASE); await page.waitForSelector('nav.tabs:visible');
+  for (const tab of ['dash', 'chat', 'cards']) { await page.click('[data-tab="' + tab + '"]'); assert.ok(!(await page.locator('#backBtn').isVisible()), 'tab chính không có Quay lại'); }
+  await page.click('[data-act="card-edit"].editbtn'); await page.waitForSelector('.setupcard');
+  assert.ok(await page.locator('#backBtn').isVisible());
+  assert.equal(await page.locator('#title').innerText(), 'Sửa thẻ');
+  const bb = await page.locator('#backBtn').boundingBox(), lg = await page.locator('#logo').boundingBox();
+  assert.ok(bb.x < 40 && lg.x > 200, 'Quay lại bên trái, logo + tên màn bên phải');
+  await page.click('#backBtn'); await page.waitForSelector('nav.tabs:visible');
+  assert.equal(await page.locator('.sheet').count(), 0, 'không sửa gì thì quay lại luôn');
+  // Có thay đổi → hỏi
+  await page.click('[data-act="card-edit"].editbtn'); await page.waitForSelector('.setupcard');
+  const before = (await db())['Thẻ'][1][6];
+  await page.fill('#f-0-dueDay', '9');
+  await page.click('#backBtn');
+  await page.waitForSelector('.sheet'); assert.match(await page.locator('.sheet').innerText(), /Bỏ thay đổi chưa lưu\?/);
+  await shot('cr1b-04-hoi-bo-thay-doi');
+  await page.click('.sheet [data-act="back-stay"]');
+  assert.equal(await page.inputValue('#f-0-dueDay'), '9', 'Ở lại giữ nguyên chỗ đang sửa');
+  await page.click('#backBtn'); await page.click('.sheet [data-act="back-discard"]');
+  await page.waitForSelector('nav.tabs:visible');
+  assert.equal((await db())['Thẻ'][1][6], before, 'Bỏ thay đổi thì Sheet không đổi');
+  // Vuốt mép trái / nút Back của trình duyệt
+  await page.click('[data-tab="chat"]'); await page.click('[data-act="mode"][data-v="tx"]'); await page.click('[data-act="go-push"]'); await page.waitForSelector('#imp');
+  assert.equal(await page.locator('#title').innerText(), 'Phân loại giao dịch');
+  await page.goBack(); await page.waitForSelector('nav.tabs:visible');
+  await page.click('[data-act="go-push"]'); await page.waitForSelector('#imp'); await page.fill('#imp', '01/12/2026 | VPBank | Grab | 14000');
+  await page.goBack(); await page.waitForSelector('.sheet');
+  await page.click('.sheet [data-act="back-discard"]'); await page.waitForSelector('nav.tabs:visible');
+  await page.click('[data-act="go-import"]').catch(async () => { await page.click('[data-act="mode"][data-v="hist"]'); await page.click('[data-act="go-import"]'); });
+  await page.waitForSelector('#imp'); await page.click('#backBtn'); await page.waitForSelector('nav.tabs:visible');
+  // Lần đầu tạo sổ: bước 1 không có Quay lại, bước 2 quay về bước 1
+  const np = await ctx.newPage(); await np.goto('http://localhost:8123/?mock=1'); await np.waitForSelector('#f-0-bank');
+  assert.ok(!(await np.locator('#backBtn').isVisible()));
+  await np.fill('#f-0-bank', 'Woori'); await np.fill('#f-0-type', 'Hype Point'); await np.fill('#f-0-closeDay', '1'); await np.fill('#f-0-dueDay', '25');
+  await np.click('[data-act="su-next"]'); await np.waitForSelector('text=Chi tiết hoàn tiền');
+  assert.ok(await np.locator('#backBtn').isVisible());
+  await np.click('#backBtn'); await np.waitForSelector('#f-0-bank');
+  assert.equal(await np.inputValue('#f-0-bank'), 'Woori', 'quay về bước 1 giữ thông tin');
+  assert.ok(!(await np.locator('#backBtn').isVisible()));
+  await np.close();
+  log('Quay lại: chỉ ở màn phụ, nút trái + logo/tên màn bên phải; hỏi khi có thay đổi chưa lưu; vuốt/nút Back cũng quay lại; lần đầu tạo sổ bước 2 → bước 1');
+
   assert.deepEqual(errors, []);
   log('Không lỗi JavaScript, không vi phạm CSP');
   await browser.close();

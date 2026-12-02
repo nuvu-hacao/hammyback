@@ -307,3 +307,18 @@ nav.tabs button[aria-current="page"] { color: var(--navy); font-weight: 700; bac
 .cardpick .fsel { flex: 1; min-width: 0; }
 .cardpick .fsel select { height: 42px; font-weight: 600; }
 .cardpick .addchip { min-height: 42px; }
+/* thanh trên cùng ở màn phụ: Quay lại bên trái, logo + tên màn bên phải */
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header.top.subnav .titlerow { justify-content: space-between; }
+header.top.subnav .brand { margin-left: auto; }
+header.top.subnav .brand h1 { font-size: var(--t-xl); }
+.backbtn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px; height: 36px; padding: 0 12px 0 6px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--navy); font-family: inherit; font-size: var(--t-lg); font-weight: 600; cursor: pointer; }
+.backbtn:active { background: var(--navy-tint); }
+/* hộp hỏi "Bỏ thay đổi chưa lưu?" */
+.sheetback { position: fixed; inset: 0; z-index: 30; background: rgba(20, 14, 8, .45); }
+.sheet { position: fixed; z-index: 31; left: 50%; transform: translateX(-50%); bottom: max(16px, env(safe-area-inset-bottom, 0px)); width: min(448px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 32px var(--shadow); padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+.sheet b { font-size: var(--t-xl); }
+.sheet .two { margin-top: 8px; }
+.sheet .btn { margin: 0; width: 100%; }
+.btn.dangerbtn { background: var(--warn); color: var(--on-warn); }

@@ -504,7 +504,10 @@
     var app = $('app'), inApp = S.screen === 'app';
     app.classList.toggle('noapp', !inApp);
     $('mockbar').hidden = !MOCK;
-    $('title').textContent = inApp ? TITLES[S.tab] : 'HammyBack';
+    var sub = isSub();
+    $('title').textContent = inApp ? TITLES[S.tab] : sub ? subTitle() : 'HammyBack';
+    $('backBtn').hidden = !sub; $('backTxt').textContent = L('Quay lại', 'Back');
+    document.querySelector('header.top').classList.toggle('subnav', sub);
     $('today').textContent = L('Hôm nay ', 'Today ') + dd(TODAY) + '/' + TODAY.getFullYear();
     $('ky').textContent = S.month ? kyLabel(S.month) : L('Kỳ hiện tại', 'Current period');
     $('hideBtn').hidden = inApp && S.tab === 'chat'; // ẩn số tiền chỉ có ý nghĩa ở Tổng quan và Thẻ
@@ -537,7 +540,9 @@
     else if (S.screen === 'import') html = renderImport();
     else html = (S.banner ? '<div style="position:relative;z-index:2;padding:8px 16px 0">' + bannerHtml(S.banner) + '</div>' : '') +
       (S.toast && !S.banner ? '<div style="position:relative;z-index:2;padding:8px 16px 0"><div class="okbar" role="status">' + svgIcon('check', 16) + esc(S.toast) + '</div></div>' : '') + (S.tab === 'dash' ? renderDash() : S.tab === 'cards' ? renderCards() : renderChat());
+    if (S.confirmBack) html += confirmBackHtml();
     main.innerHTML = html;
+    syncHistory();
     var ns = main.querySelector('.scroll'); if (ns && view === lastView) ns.scrollTop = top;
     if (view === lastView) Array.prototype.forEach.call(main.querySelectorAll('.hscroll[aria-label]'), function (h) { var x = hx[h.getAttribute('aria-label')]; if (x) h.scrollLeft = x; });
     lastView = view;
@@ -636,10 +641,64 @@
     if (mode === 'new') S.setup.cards = [blankDraft(0)];
     else if (mode === 'add') S.setup.cards = [blankDraft(S.M.cards.length)];
     else S.setup.cards = [draftFromCard(S.M, byId(cardId))];
+    S.setup.snap = draftSnap(S.setup.cards);
     S.screen = 'setup'; S.monthOpen = false; lastView = ''; render();
     if (S.setup.focusGroup != null) { var g = $('gb-0-' + S.setup.focusGroup); if (g && g.scrollIntoView) g.scrollIntoView({ block: 'start' }); }
   }
   function hasCards() { return !!(S.M && S.M.cards.length); }
+
+  /* ---------- nút Quay lại (góc trái trên) + vuốt mép trái / nút Back của Android ---------- */
+  function draftSnap(cards) { return JSON.stringify(cards.map(function (d) { var o = {}; Object.keys(d).forEach(function (k) { if (['open', 'newCat', 'presetKey', 'rulesDirty'].indexOf(k) < 0) o[k] = d[k]; }); return o; })); }
+  /* Màn phụ = có chỗ để quay về. Lần đầu tạo sổ (bước 1, chưa có thẻ nào) thì không có. */
+  function isSub() {
+    if (S.screen === 'import') return !!S.imp;
+    if (S.screen === 'setup' && S.setup) return S.setup.mode !== 'new' || S.setup.step === 2;
+    return false;
+  }
+  function subTitle() {
+    if (S.screen === 'import') return S.imp && S.imp.kind === 'push' ? L('Phân loại giao dịch', 'Sort transactions') : L('Nhập giao dịch cũ', 'Import transactions');
+    var m = S.setup && S.setup.mode;
+    return m === 'edit' ? L('Sửa thẻ', 'Edit card') : m === 'add' ? L('Thêm thẻ', 'Add card') : L('Chi tiết hoàn tiền', 'Cashback details');
+  }
+  function unsaved() {
+    if (S.screen === 'setup' && S.setup) return S.setup.mode === 'new' ? false : draftSnap(S.setup.cards) !== S.setup.snap;
+    if (S.screen === 'import' && S.imp) return !S.imp.done && (!!String(S.imp.text || '').trim() || !!(S.imp.rows && S.imp.rows.length));
+    return false;
+  }
+  function leaveSub() {
+    S.confirmBack = false;
+    if (S.screen === 'setup' && S.setup && S.setup.mode === 'new') { S.setup.step = 1; S.setup.errors = {}; S.setup.saveErr = null; }
+    else if (S.screen === 'setup') { S.setup = null; S.screen = 'app'; }
+    else if (S.screen === 'import') { S.imp = null; S.screen = 'app'; }
+    lastView = ''; render();
+  }
+  function goBack() {
+    if (!isSub()) return;
+    if (unsaved()) { S.confirmBack = true; render(); return; }
+    leaveSub();
+  }
+  function confirmBackHtml() {
+    return '<div class="sheetback" data-act="back-stay"></div><div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="cbT"><b id="cbT">' + L('Bỏ thay đổi chưa lưu?', 'Discard unsaved changes?') + '</b>' +
+      '<div class="small muted">' + (S.screen === 'import' ? L('Nội dung bạn đã dán sẽ mất.', 'What you pasted will be lost.') : L('Những gì bạn vừa sửa sẽ không được ghi vào Google Sheet.', 'Your edits will not be saved to Google Sheet.')) + '</div>' +
+      '<div class="two"><button type="button" class="btn editbtn" data-act="back-stay">' + L('Ở lại', 'Stay') + '</button><button type="button" class="btn dangerbtn" data-act="back-discard">' + L('Bỏ thay đổi', 'Discard') + '</button></div></div>';
+  }
+  /* Đồng bộ với lịch sử trình duyệt để vuốt mép trái / nút Back cũng quay lại trong app. */
+  var subPushed = false, ignorePop = false;
+  function syncHistory() {
+    var sub = isSub();
+    try {
+      if (sub && !subPushed) { history.pushState({ hbSub: 1 }, ''); subPushed = true; }
+      else if (!sub && subPushed) { subPushed = false; ignorePop = true; history.back(); }
+    } catch (e) { /* trình duyệt chặn: vẫn dùng được nút trên cùng */ }
+  }
+  window.addEventListener('popstate', function () {
+    if (ignorePop) { ignorePop = false; return; }
+    if (!subPushed) return;
+    subPushed = false; // mục lịch sử của màn phụ vừa bị lấy ra
+    if (S.confirmBack) { S.confirmBack = false; render(); return; } // vuốt khi đang hỏi = ở lại
+    goBack();
+    if (isSub()) render(); // đang hỏi xác nhận: đẩy lại mục lịch sử
+  });
   function allCustomCats(extraDrafts) {
     var out = [], add = function (x) { if (CATS.indexOf(x) < 0 && out.indexOf(x) < 0) out.push(x); };
     if (S.M) S.M.groups.forEach(function (g) { g.cats.forEach(add); });
@@ -1459,6 +1518,8 @@
       case 'su-open': su.cards[i].open = !su.cards[i].open; break;
       case 'su-fill': var pf = presetFor(su.cards[i].bank, su.cards[i].type); if (pf) applyPreset(su.cards[i], pf); break;
       case 'su-cancel': S.setup = null; S.screen = 'app'; break;
+      case 'back-stay': S.confirmBack = false; break;
+      case 'back-discard': leaveSub(); return;
       case 'su-color': su.cards[i].color = v; break;
       case 'su-save': if (validateSetup('all')) withToken(function () { saveSetup(); }); else { render(); scrollToError(); } return;
       case 'card-add': openSetup('add'); return;
@@ -1552,10 +1613,12 @@
     Array.prototype.forEach.call(document.querySelectorAll('.hscroll'), function (h, k) { if (sx[k] != null) h.scrollLeft = sx[k]; });
   }
   document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && S.confirmBack) { S.confirmBack = false; render(); return; }
     if (ev.key === 'Escape' && S.monthOpen) { S.monthOpen = false; render(); }
     if (ev.key === 'Enter' && (ev.target.id === 'amt' || ev.target.id === 'mer') && !ev.isComposing) { ev.preventDefault(); withToken(submitTx); }
   });
   $('refresh').addEventListener('click', function () { withToken(loadData); });
+  $('backBtn').addEventListener('click', goBack);
   $('kyBtn').addEventListener('click', function () { if (!S.M) return; S.monthOpen = !S.monthOpen; render(); });
   $('kyReset').addEventListener('click', function () { S.month = null; S.monthOpen = false; render(); });
   $('hideBtn').addEventListener('click', function () { S.hide = !S.hide; lsSet('hb.hide', S.hide ? '1' : null); render(); });
