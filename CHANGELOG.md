@@ -56,13 +56,16 @@
   - Ở các màn phụ (Sửa thẻ, Thêm thẻ, Nhập giao dịch cũ, Phân loại giao dịch, bước 2 lúc tạo sổ lần đầu), góc trái trên có nút "← Quay lại"; logo và tên màn chuyển sang bên phải. 3 tab chính giữ nguyên.
   - Nếu có thay đổi chưa lưu, app hỏi "Bỏ thay đổi chưa lưu?" với 2 lựa chọn Ở lại / Bỏ thay đổi.
   - Vuốt từ mép trái (iPhone) hoặc nút Back (Android) cũng quay lại giống nút này.
+- **Lịch sử: sửa giao dịch + lọc theo ngày (06/12/2026):**
+  - Mỗi giao dịch có nút **Sửa** để chỉnh ngày, số tiền, thẻ, ngành hàng, cửa hàng và đánh dấu hoàn đơn. Bấm Lưu là ghi thẳng vào đúng dòng đó trong Google Sheet (tìm theo Mã giao dịch); thời điểm tạo và trạng thái trả góp giữ nguyên. Vẫn chặn nhập số thẻ.
+  - Thêm ô lọc **thời gian**: Mọi thời gian / Hôm nay / Hôm qua / 7 ngày qua / Tháng này / Tháng trước / Tự chọn khoảng ngày. Dùng chung được với lọc thẻ và lọc ngành.
 - **Gọn hơn:** giảm khoảng vàng phía trên tiêu đề và khoảng trắng dưới thanh tab. Phần sát vạch Home của iPhone vẫn phải chừa lại vì iOS bắt buộc.
 
 ### Kỹ thuật
 - `sw.js`: tăng phiên bản cache lên `hammyback-static-v4`, để điện thoại bạn bè tự tải bản mới.
 - Máy chỉ lưu thêm 2 tuỳ chọn không bí mật: `hb.theme` (giao diện) và `hb.lang` (ngôn ngữ). Khi đăng xuất, 2 tuỳ chọn này bị xoá cùng các mục khác.
 - Không đổi cấu trúc Google Sheet, không xin thêm quyền Google.
-- Test: thêm `tests/presets.test.js`, `tests/ui.test.js` và `tests/cr1b.test.js`. Tổng cộng 6 bộ, 56 bước, đều qua.
+- Test: thêm `tests/presets.test.js`, `tests/ui.test.js` và `tests/cr1b.test.js`. Tổng cộng 6 bộ, 57 bước, đều qua.
 
 ### Giới hạn đã biết
 App chưa tính chính xác được một số luật của ngân hàng. Những thẻ này đều có cảnh báo trong phần ghi chú của thẻ:

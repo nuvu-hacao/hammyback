@@ -151,6 +151,59 @@ const log = (m) => console.log('✓ ' + (++step) + '. ' + m);
   await en.close();
   log('Màn phân loại có đủ tiếng Anh');
 
+  {
+  /* 7b. Sửa giao dịch đã nhập + lọc theo ngày (hôm nay giả lập = 29/11/2026) */
+  await page.goto(BASE); await page.waitForSelector('nav.tabs:visible');
+  await page.click('[data-tab="chat"]'); await page.click('[data-act="mode"][data-v="hist"]');
+  const live = () => db().then((x) => x['Giao dịch'].slice(1).filter((r) => r[8] !== 'Đã xoá'));
+  const inR = (rows, f, t) => rows.filter((r) => r[1] >= f && r[1] <= t).length;
+  const cnt = () => page.locator('.hrow').count();
+  for (const [k, f, t] of [['today', '2026-11-29', '2026-11-29'], ['yday', '2026-11-28', '2026-11-28'], ['7d', '2026-11-23', '2026-11-29'], ['month', '2026-11-01', '2026-11-30'], ['lastmonth', '2026-10-01', '2026-10-31']]) {
+    await page.selectOption('select[data-hf="date"]', k);
+    const want = Math.min(80, inR(await live(), f, t));
+    assert.equal(want ? await cnt() : 0, want, 'lọc ' + k);
+  }
+  await page.selectOption('select[data-hf="date"]', 'range');
+  await page.fill('input[data-hfd="from"]', '2026-11-20'); await page.locator('input[data-hfd="from"]').dispatchEvent('change');
+  await page.fill('input[data-hfd="to"]', '2026-11-25'); await page.locator('input[data-hfd="to"]').dispatchEvent('change');
+  assert.equal(await cnt(), Math.min(80, inR(await live(), '2026-11-20', '2026-11-25')), 'lọc khoảng ngày');
+  await shot('cr1b-05-loc-ngay');
+  await page.click('[data-act="hf-clear"]');
+  // Sửa giao dịch đầu tiên
+  const editId = await page.locator('[data-act="h-edit"]').first().getAttribute('data-id');
+  const origRow = (await db())['Giao dịch'].find((r) => r[0] === editId);
+  await page.locator('[data-act="h-edit"]').first().click();
+  await page.waitForSelector('.hedit');
+  await page.fill('.hedit input[data-he="merchant"]', '4111 1111 1111 1111');
+  await page.click('[data-act="h-edit-save"]');
+  assert.match(await page.locator('.hedit .err').innerText(), /số thẻ/, 'chặn số thẻ khi sửa');
+  await page.fill('.hedit input[data-he="merchant"]', 'Én Pizza');
+  await page.fill('.hedit input[data-he="amount"]', '1104394');
+  await page.selectOption('.hedit select[data-he="cat"]', 'Ăn uống');
+  await page.fill('.hedit input[data-he="date"]', '2026-11-28'); await page.locator('.hedit input[data-he="date"]').dispatchEvent('change');
+  await shot('cr1b-06-sua-giao-dich');
+  await page.click('[data-act="h-edit-save"]');
+  await page.waitForSelector('text=Đã sửa giao dịch');
+  const waitRow = (amt) => page.waitForFunction(([id, a]) => { const r = Object.values(window.HAMMY_MOCK.db.files)[0].sheets['Giao dịch'].find((x) => x[0] === id); return r && r[6] === a; }, [editId, amt]);
+  await waitRow(1104394);
+  let erow = (await db())['Giao dịch'].find((r) => r[0] === editId);
+  assert.deepEqual([erow[1], erow[4], erow[5], erow[6]], ['2026-11-28', 'Ăn uống', 'Én Pizza', 1104394]);
+  assert.equal(erow[9], origRow[9], 'giữ thời điểm tạo'); assert.equal(erow[2], origRow[2], 'giữ thẻ');
+  // Đổi thẻ + đánh dấu hoàn đơn
+  const ed = page.locator('[data-act="h-edit"][data-id="' + editId + '"]'); await ed.click(); await page.waitForSelector('.hedit');
+  const other = await page.locator('.hedit select[data-he="cardId"] option').evaluateAll((os, cur) => os.map((o) => o.value).find((v) => v !== cur), origRow[2]);
+  await page.selectOption('.hedit select[data-he="cardId"]', other);
+  await page.check('.hedit input[data-he-refund]');
+  await page.click('[data-act="h-edit-save"]'); await waitRow(-1104394);
+  erow = (await db())['Giao dịch'].find((r) => r[0] === editId);
+  const cardNames = Object.fromEntries((await db())['Thẻ'].slice(1).map((r) => [r[0], r[3]]));
+  assert.deepEqual([erow[2], erow[3], erow[6]], [other, cardNames[other], -1104394], 'đổi thẻ cập nhật cả Mã thẻ + Tên thẻ; hoàn đơn ghi số âm');
+  // Huỷ không đổi gì
+  await ed.click(); await page.fill('.hedit input[data-he="amount"]', '5'); await page.click('.hedit [data-act="h-cancel"]');
+  assert.equal((await db())['Giao dịch'].find((r) => r[0] === editId)[6], -1104394);
+  log('Lịch sử: lọc theo ngày (hôm nay / hôm qua / 7 ngày / tháng này / tháng trước / khoảng ngày); Sửa giao dịch ghi đúng dòng (ngày, số tiền, thẻ, ngành, cửa hàng, hoàn đơn), chặn số thẻ, Huỷ không đổi gì');
+
+  }
   /* 8. Nút Quay lại góc trái trên + vuốt/nút Back */
   await page.goto(BASE); await page.waitForSelector('nav.tabs:visible');
   for (const tab of ['dash', 'chat', 'cards']) { await page.click('[data-tab="' + tab + '"]'); assert.ok(!(await page.locator('#backBtn').isVisible()), 'tab chính không có Quay lại'); }
